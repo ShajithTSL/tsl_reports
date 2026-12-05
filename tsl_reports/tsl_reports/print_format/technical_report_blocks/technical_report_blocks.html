@@ -141,9 +141,9 @@
 {%- set DEF_CHECK = [] -%}
 {%- for x in ((frappe.db.get_value("TSL Report Settings", "TSL Report Settings", "check_labels") or "Done, N/A")|string).split(",") %}{% if x.strip() %}{% set _ = DEF_CHECK.append(x.strip()) %}{% endif %}{% endfor -%}
 
-{%- macro heads(b, defaults, sth) -%}
+{%- macro heads(b, defaults, sth, sl=false) -%}
   {%- set custom = (b.col_labels or "").split(",") -%}
-  <tr>
+  <tr>{% if sl %}<th style="width:6%;{{ sth }}">Sl. No</th>{% endif %}
   {%- for d in defaults -%}
     {%- set c = custom[loop.index0].strip() if (custom|length > loop.index0 and custom[loop.index0].strip()) else d -%}
     <th style="{{ sth }}">{{ c|e }}</th>
@@ -312,12 +312,13 @@
   {#- skip empty image placeholders that came from a template -#}
   {%- if not (b.block_type == "Image" and not b.image) -%}{%- set _ = blocks.append(b) -%}{%- endif -%}
 {%- endfor -%}
-{%- set ns = namespace(h=0, s=0, fig=0, cols=2, size="", cell=0, tcols=3, gcount=0, t_exp=true, t_val=true, info_done=false, keep_open=false, t_lbl=[], c_lbl=[]) -%}
+{%- set ns = namespace(h=0, s=0, fig=0, cols=2, size="", cell=0, tcols=3, gcount=0, t_exp=true, t_val=true, info_done=false, keep_open=false, t_lbl=[], c_lbl=[], sl=false, sn=0) -%}
 
 {%- for b in blocks -%}
   {%- set prev = blocks[loop.index0 - 1].block_type if not loop.first else None -%}
   {%- set nxt = blocks[loop.index0 + 1].block_type if not loop.last else None -%}
   {%- set t = b.block_type -%}
+  {%- if t in ["Key-Value", "Table Row", "Options Row", "Checklist Row", "Test Row"] and prev != t %}{% set ns.sl = b.sl_no %}{% set ns.sn = 0 %}{% endif -%}
 
   {#- Keep a section together on one page (unless "Allow Page Break" is ticked on its heading):
       a heading / sub heading with its text, tables and photos
@@ -342,6 +343,7 @@
               {%- set hh = {1: {"Small": 55, "Medium": 75, "Large": 100}, 2: {"Small": 38, "Medium": 52, "Large": 70}, 3: {"Small": 30, "Medium": 40, "Large": 52}}[c][z] -%}
               {%- set est.mm = est.mm + (hh + 10) / c -%}
             {%- elif xt == "Info Table" -%}{%- set est.mm = est.mm + 7 * (rows|length) + 6 -%}
+            {%- elif xt == "Data Table" -%}{%- set est.mm = est.mm + 10 + 7 * (data_table(doc, x).rows|length) -%}
             {%- else -%}{%- set est.mm = est.mm + 7.5 -%}
             {%- endif -%}
           {%- endif -%}
@@ -363,8 +365,8 @@
     <div class="blk-text">{{ b.content or "" }}</div>
 
   {%- elif t == "Key-Value" -%}
-    {%- if prev != t %}<table class="grid"><thead>{{ heads(b, ["Item", "Details"], S_TH) }}</thead><tbody>{% endif -%}
-    <tr><td style="width:45%">{{ nl2br(b.title) }}</td><td>{{ nl2br(b.value) }}</td></tr>
+    {%- if prev != t %}<table class="grid"><thead>{{ heads(b, ["Item", "Details"], S_TH, ns.sl) }}</thead><tbody>{% endif -%}
+    <tr>{% if ns.sl %}{% set ns.sn = ns.sn + 1 %}<td style="text-align:center">{{ ns.sn }}</td>{% endif %}<td style="width:45%">{{ nl2br(b.title) }}</td><td>{{ nl2br(b.value) }}</td></tr>
     {%- if nxt != t %}</tbody></table>{% endif -%}
 
   {%- elif t == "Table Row" -%}
@@ -379,20 +381,20 @@
       {%- set labels = [] -%}
       {%- for x in (lb.src or "Item, Details, Remarks").split(",") %}{% if x.strip() %}{% set _ = labels.append(x.strip()) %}{% endif %}{% endfor -%}
       {%- set ns.tcols = ([[labels|length, 2]|max, 4]|min) if labels else 3 -%}
-      <table class="grid"><thead><tr>
+      <table class="grid"><thead><tr>{% if ns.sl %}<th style="width:6%;{{ S_TH }}">Sl. No</th>{% endif %}
       {%- for i in range(ns.tcols) %}<th style="{{ S_TH }}">{{ (labels[i] if labels|length > i else "")|e }}</th>{% endfor -%}
       </tr></thead><tbody>
     {%- endif -%}
     {%- set cells = [b.title, b.value, b.expected, b.col4] -%}
-    <tr>{% for i in range(ns.tcols) %}<td>{{ nl2br(cells[i]) }}</td>{% endfor %}</tr>
+    <tr>{% if ns.sl %}{% set ns.sn = ns.sn + 1 %}<td style="text-align:center">{{ ns.sn }}</td>{% endif %}{% for i in range(ns.tcols) %}<td>{{ nl2br(cells[i]) }}</td>{% endfor %}</tr>
     {%- if nxt != t %}</tbody></table>{% endif -%}
 
   {%- elif t == "Options Row" -%}
     {#- item + a set of tick boxes; the ticked options are listed in Value (comma separated) -#}
-    {%- if prev != t %}<table class="grid"><thead>{{ heads(b, ["Item", "Status"], S_TH) }}</thead><tbody>{% endif -%}
+    {%- if prev != t %}<table class="grid"><thead>{{ heads(b, ["Item", "Status"], S_TH, ns.sl) }}</thead><tbody>{% endif -%}
     {%- set picked = [] -%}
     {%- for x in (b.value or "").replace("\n", ",").split(",") %}{% if x.strip() %}{% set _ = picked.append(x.strip()|lower) %}{% endif %}{% endfor -%}
-    <tr><td style="width:32%; vertical-align:middle"><b>{{ nl2br(b.title) }}</b></td>
+    <tr>{% if ns.sl %}{% set ns.sn = ns.sn + 1 %}<td style="text-align:center">{{ ns.sn }}</td>{% endif %}<td style="width:32%; vertical-align:middle"><b>{{ nl2br(b.title) }}</b></td>
         <td class="opts">
         {%- for o in (b.choices or "").replace("\n", ",").split(",") -%}
           {%- if o.strip() -%}
@@ -413,8 +415,8 @@
       {%- for x in lb2.src.split(",") %}{% if x.strip() %}{% set _ = ns.c_lbl.append(x.strip()) %}{% endif %}{% endfor -%}
       {%- if not ns.c_lbl %}{% set ns.c_lbl = DEF_CHECK %}{% endif -%}
     {%- endif -%}
-    {%- if prev != t %}<table class="grid"><thead>{{ heads(b, ["Step", "Status", "Notes / Observations"], S_TH) }}</thead><tbody>{% endif -%}
-    <tr><td style="width:46%">{{ nl2br(b.title) }}</td>
+    {%- if prev != t %}<table class="grid"><thead>{{ heads(b, ["Step", "Status", "Notes / Observations"], S_TH, ns.sl) }}</thead><tbody>{% endif -%}
+    <tr>{% if ns.sl %}{% set ns.sn = ns.sn + 1 %}<td style="text-align:center">{{ ns.sn }}</td>{% endif %}<td style="width:46%">{{ nl2br(b.title) }}</td>
         <td style="width:17%">{{ boxes(["Done", "N/A"], b.status, ns.c_lbl) }}</td>
         <td>{{ nl2br(b.value) }}</td></tr>
     {%- if nxt != t %}</tbody></table>{% endif -%}
@@ -443,7 +445,7 @@
       {%- set custom = (b.col_labels or "").split(",") -%}
       {%- set defs = ["Test / Verification", "Expected Result", "Actual Result / Reading", ns.t_lbl|join(" / ")] -%}
       {%- set show = [true, tg.exp, tg.val, true] -%}
-      <table class="grid"><thead><tr>
+      <table class="grid"><thead><tr>{% if ns.sl %}<th style="width:6%;{{ S_TH }}">Sl. No</th>{% endif %}
       {%- for d in defs -%}
         {%- if show[loop.index0] -%}
           {%- set c = custom[loop.index0].strip() if (custom|length > loop.index0 and custom[loop.index0].strip()) else d -%}
@@ -452,11 +454,30 @@
       {%- endfor -%}
       </tr></thead><tbody>
     {%- endif -%}
-    <tr class="st-{{ b.status or '' }}"><td>{{ nl2br(b.title) }}</td>
+    <tr class="st-{{ b.status or '' }}">{% if ns.sl %}{% set ns.sn = ns.sn + 1 %}<td style="text-align:center">{{ ns.sn }}</td>{% endif %}<td>{{ nl2br(b.title) }}</td>
         {%- if ns.t_exp %}<td style="width:24%">{{ b.expected|e if b.expected else "" }}</td>{% endif -%}
         {%- if ns.t_val %}<td style="width:24%">{{ nl2br(b.value) }}</td>{% endif -%}
         <td style="width:{{ 24 if (ns.t_exp or ns.t_val) else 30 }}%; white-space:nowrap">{{ boxes(["Pass", "Fail", "N/A"], b.status, ns.t_lbl) }}</td></tr>
     {%- if nxt != t %}</tbody></table>{% endif -%}
+
+  {%- elif t == "Data Table" -%}
+    {#- rows straight from a child table (e.g. the Evaluation Report's items); columns chosen in the editor -#}
+    {%- set dtb = data_table(doc, b) -%}
+    {%- if dtb.heads -%}
+    <table class="grid"><thead><tr>
+      {%- if dtb.sl %}<th style="width:6%;{{ S_TH }}">Sl. No</th>{% endif -%}
+      {%- for h in dtb.heads %}<th style="{{ S_TH }}">{{ h|e }}</th>{% endfor -%}
+    </tr></thead><tbody>
+      {%- for r in dtb.rows %}
+      <tr>{% if dtb.sl %}<td style="text-align:center">{{ loop.index }}</td>{% endif -%}
+        {%- for c in r -%}
+          {%- if c.get("opts") is not none %}<td style="white-space:nowrap">{{ boxes(c.opts, c.v) }}</td>
+          {%- else %}<td>{{ nl2br(c.t) }}</td>{% endif -%}
+        {%- endfor %}</tr>
+      {%- endfor -%}
+      {%- if not dtb.rows %}<tr>{% if dtb.sl %}<td></td>{% endif %}{% for h in dtb.heads %}<td>&nbsp;</td>{% endfor %}</tr>{% endif -%}
+    </tbody></table>
+    {%- endif -%}
 
   {%- elif t == "Image" -%}
     {#- Photos: each row is its own small table so rows break cleanly between pages,

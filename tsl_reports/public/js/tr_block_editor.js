@@ -23,6 +23,7 @@ frappe.provide("tsl_reports");
 		"Key-Value":     { label: __("2-column row"), short: "Row",  color: "#A23B5A" },
 		"Table Row":     { label: __("Table (3–4 columns)"), short: "Table", color: "#B5651D" },
 		"Options Row":   { label: __("Tick options"), short: "Ticks", color: "#2F7D4F" },
+		"Data Table":    { label: __("Table from Evaluation Report"), short: "Data", color: "#0B6E99" },
 		"Info Table":    { label: __("Info table"),  short: "Info",  color: "#0E7490" },
 		"Spacer":        { label: __("Space"),       short: "Space", color: "#9AA5B1" },
 		"Page Break":    { label: __("Page break"),  short: "Break", color: "#888" },
@@ -141,6 +142,22 @@ frappe.provide("tsl_reports");
 .tre-chips { display:flex; flex-wrap:wrap; gap:4px; margin:4px 0; }
 .tre-chip { border:1px solid var(--border-color); background:var(--card-bg,#fff); border-radius:12px; font-size:11px; padding:2px 9px; color:var(--text-muted); }
 .tre-chip.on { background:#2F7D4F; border-color:#2F7D4F; color:#fff; }
+.tre-slno { display:inline-flex; align-items:center; gap:4px; margin:4px 0 0; font-size:11px; }
+.tre-dt .tre-dt-bar { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:2px 0 6px; font-size:11px; color:var(--text-muted); }
+.tre-dt select, .tre-dt .tre-dt-small { border:1px solid var(--border-color); border-radius:5px; background:var(--card-bg,#fff); font-size:11px; padding:2px 4px; height:24px; color:var(--text-color); }
+.tre-dt .tre-dt-src { min-width:260px; max-width:100%; }
+.tre-dt-cols { display:flex; flex-direction:column; gap:4px; margin-bottom:6px; }
+.tre-dt-col { display:flex; gap:4px; align-items:center; }
+.tre-dt-col .tre-dt-h { flex:1.3; min-width:90px; border:1px solid var(--border-color); border-radius:5px; font-size:12px; padding:2px 6px; height:24px; }
+.tre-dt-col select { flex:1.2; min-width:110px; }
+.tre-dt-col .tre-dt-o { flex:1.3; min-width:90px; }
+.tre-dt-col button { border:none; background:none; color:var(--text-muted); padding:0 4px; }
+.tre-dt-grid { width:100%; border-collapse:collapse; font-size:11px; margin-top:4px; }
+.tre-dt-grid th { background:var(--tre-blue); color:#fff; padding:3px 6px; font-weight:600; text-align:left; }
+.tre-dt-grid td { border:1px solid var(--border-color); padding:2px 5px; vertical-align:middle; }
+.tre-dt-grid td input { width:100%; border:none; background:transparent; font-size:11px; outline:none; }
+.tre-dt-grid .tre-seg button { padding:2px 6px; font-size:10px; }
+.tre-dt-note { font-size:11px; color:var(--text-muted); margin-top:4px; }
 .tre-info table { width:100%; border-collapse:collapse; font-size:12px; }
 .tre-info th, .tre-info td { border:1px solid var(--border-color); padding:3px 6px; text-align:left; }
 .tre-info th { width:38%; background:var(--subtle-fg, #f7f9fa); font-weight:600; }
@@ -602,6 +619,9 @@ frappe.provide("tsl_reports");
 				case "Info Table":
 					this.render_info($b);
 					break;
+				case "Data Table":
+					this.render_data_table($b, r);
+					break;
 				case "Spacer": {
 					const size = r.image_height || "Medium";
 					const $m = $(`<div class="tre-meta" style="margin:4px 0 0">${__("Empty space")}: </div>`).appendTo($b);
@@ -613,6 +633,12 @@ frappe.provide("tsl_reports");
 				case "Page Break":
 					$b.append(`<div class="tre-pb"><span>${__("Page break – next block starts on a new page")}</span></div>`);
 					break;
+			}
+
+			// "Sl. No" column – set on the first row, applied to the whole table
+			if (ctx.first_of_group && ["Key-Value", "Table Row", "Options Row", "Checklist Row", "Test Row"].includes(r.block_type)) {
+				const $sl = $(`<label class="tre-meta tre-slno"><input type="checkbox" ${r.sl_no ? "checked" : ""}> ${__("Show Sl. No column")}</label>`).appendTo($b);
+				$sl.find("input").on("change", (e) => this.set_group(r, "sl_no", e.target.checked ? 1 : 0));
 			}
 
 			// keyboard: Enter in a table row adds another row of the same type
@@ -737,6 +763,245 @@ frappe.provide("tsl_reports");
 			const $src = $(`<div class="tre-meta"><span>${__("Take photo from field")}:</span></div>`).appendTo($right);
 			const $in = $(`<input class="tre-in small" style="max-width:240px" placeholder="${__("e.g. image or job.image")}">`).val(r.image_from || "").appendTo($src);
 			$in.on("input", () => this.set(r, "image_from", $in.val().trim()));
+		}
+
+		// --------------------------------------------------------- table from a linked document
+		dt_cfg(r) {
+			this._dtcfg = this._dtcfg || {};
+			const c = this._dtcfg[r.name];
+			if (c && c.__raw === (r.col_config || "")) return c;
+			let cfg = {};
+			try { cfg = JSON.parse(r.col_config || "{}") || {}; } catch (e) { cfg = {}; }
+			cfg.cols = Array.isArray(cfg.cols) ? cfg.cols : [];
+			cfg.vals = cfg.vals || {};
+			Object.defineProperty(cfg, "__raw", { value: r.col_config || "", writable: true, enumerable: false });
+			this._dtcfg[r.name] = cfg;
+			return cfg;
+		}
+
+		dt_save(r, cfg) {
+			const json = JSON.stringify(cfg);
+			cfg.__raw = json;
+			this.set(r, "col_config", json);
+		}
+
+		dt_sources() {
+			const key = `${this.frm.doctype}|${this.frm.doc.tr_source_doctype || ""}`;
+			tsl_reports._dt_src = tsl_reports._dt_src || {};
+			if (!tsl_reports._dt_src[key]) {
+				tsl_reports._dt_src[key] = frappe.call({
+					method: "tsl_reports.data_table.get_sources",
+					args: { doctype: this.frm.doctype, job_doctype: this.frm.doc.tr_source_doctype || null },
+				}).then((m) => (m && m.message) || []).catch(() => []);
+			}
+			return tsl_reports._dt_src[key];
+		}
+
+		render_data_table($b, r) {
+			const cfg = this.dt_cfg(r);
+			const uid = () => Math.random().toString(36).slice(2, 8);
+			const $w = $(`<div class="tre-dt">
+				<div class="tre-dt-bar"><span>${__("Rows from")}</span><select class="tre-dt-src"><option value="">${__("Loading…")}</option></select>
+					<button class="btn btn-xs btn-default tre-dt-reload" title="${__("Fetch the rows again")}">↻</button></div>
+				<div class="tre-dt-cols"></div>
+				<div class="tre-dt-bar tre-dt-add">${__("Add column")}:
+					<button class="btn btn-xs btn-default" data-k="field">+ ${__("Field")}</button>
+					<button class="btn btn-xs btn-default" data-k="text">+ ${__("Custom text")}</button>
+					<button class="btn btn-xs btn-default" data-k="choice">+ ${__("Choices (tick boxes)")}</button></div>
+				<div class="tre-dt-bar">
+					<label style="margin:0;display:inline-flex;gap:4px;align-items:center"><input type="checkbox" class="tre-dt-sl" ${r.sl_no ? "checked" : ""}> ${__("Show Sl. No column")}</label>
+					<span style="margin-left:10px">${__("Only rows where")}</span><select class="tre-dt-ff"></select>
+					<input class="tre-dt-small tre-dt-fv" placeholder="${__("value, e.g. Faulty (empty = all rows)")}" style="width:190px">
+				</div>
+				<div class="tre-dt-rows"></div></div>`).appendTo($b);
+			const $src = $w.find(".tre-dt-src"), $cols = $w.find(".tre-dt-cols"), $rows = $w.find(".tre-dt-rows");
+			const $ff = $w.find(".tre-dt-ff"), $fv = $w.find(".tre-dt-fv").val(cfg.fv || "");
+			let sources = [];
+			const fields = () => ((sources.find((s) => s.source === r.source) || {}).fields) || [];
+			const flabel = (fn) => (fields().find((f) => f.fieldname === fn) || {}).label || fn;
+
+			const draw_filter = () => {
+				$ff.empty().append(`<option value="">${__("(no filter)")}</option>`);
+				fields().forEach((f) => $ff.append(`<option value="${esc(f.fieldname)}">${esc(f.label)}</option>`));
+				$ff.val(cfg.ff || "");
+			};
+
+			const draw_cols = () => {
+				$cols.empty();
+				if (!cfg.cols.length) $cols.append(`<div class="tre-dt-note">${__("No columns yet – add a field, a custom column or a choice column.")}</div>`);
+				cfg.cols.forEach((c, i) => {
+					const kind = c.k || "field";
+					const $c = $(`<div class="tre-dt-col">
+						<input class="tre-dt-h" placeholder="${__("Column header")}">
+						<select></select>
+						<input class="tre-dt-small tre-dt-o" placeholder="${__("Choices, e.g. Pass, Fail, N/A")}" style="${kind === "choice" ? "" : "display:none"}">
+						<button data-a="up" title="${__("Move left")}">↑</button><button data-a="down" title="${__("Move right")}">↓</button><button data-a="del" title="${__("Remove column")}">✕</button>
+					</div>`).appendTo($cols);
+					$c.find(".tre-dt-h").val(c.h || "").on("input", (e) => { c.h = e.target.value; this.dt_save(r, cfg); draw_rows(); });
+					const $sel = $c.find("select");
+					fields().forEach((f) => $sel.append(`<option value="f:${esc(f.fieldname)}">${esc(__("Field"))}: ${esc(f.label)}</option>`));
+					if (kind === "field" && c.f && !fields().some((f) => f.fieldname === c.f)) $sel.append(`<option value="f:${esc(c.f)}">${esc(__("Field"))}: ${esc(c.f)}</option>`);
+					$sel.append(`<option value="k:text">${__("Custom text (typed per row)")}</option>`);
+					$sel.append(`<option value="k:choice">${__("Choices (tick boxes)")}</option>`);
+					$sel.val(kind === "field" ? `f:${c.f || ""}` : `k:${kind}`);
+					$sel.on("change", () => {
+						const v = $sel.val();
+						const old_label = kind === "field" ? flabel(c.f) : "";
+						if (v.startsWith("f:")) {
+							c.k = undefined; c.f = v.slice(2);
+							if (!c.h || c.h === old_label) c.h = flabel(c.f);
+						} else {
+							c.k = v.slice(2); delete c.f;
+							if (c.k === "choice" && !c.o) c.o = "Pass, Fail, N/A";
+							if (c.k === "choice" && (!c.h || c.h === old_label)) c.h = c.o.split(",").map((x) => x.trim()).join(" / ");
+						}
+						this.dt_save(r, cfg); draw_cols(); draw_rows();
+					});
+					$c.find(".tre-dt-o").val(c.o || "").on("input", (e) => { c.o = e.target.value; this.dt_save(r, cfg); draw_rows(); });
+					$c.find("button").on("click", (e) => {
+						e.preventDefault();
+						const a = e.currentTarget.dataset.a;
+						if (a === "del") cfg.cols.splice(i, 1);
+						if (a === "up" && i > 0) cfg.cols.splice(i - 1, 0, cfg.cols.splice(i, 1)[0]);
+						if (a === "down" && i < cfg.cols.length - 1) cfg.cols.splice(i + 1, 0, cfg.cols.splice(i, 1)[0]);
+						this.dt_save(r, cfg); draw_cols(); draw_rows();
+					});
+				});
+			};
+
+			let data = null; // fetched rows
+			const draw_rows = () => {
+				$rows.empty();
+				if (!r.source) return $rows.append(`<div class="tre-dt-note">${__("Choose where the rows come from.")}</div>`);
+				if (!data) return $rows.append(`<div class="tre-dt-note">${__("Loading rows…")}</div>`);
+				cfg.extra = Array.isArray(cfg.extra) ? cfg.extra : [];
+				cfg.hide = Array.isArray(cfg.hide) ? cfg.hide : [];
+				const $t = $(`<table class="tre-dt-grid"><thead><tr></tr></thead><tbody></tbody></table>`).appendTo($rows);
+				const $hr = $t.find("thead tr");
+				if (r.sl_no) $hr.append(`<th style="width:36px">${__("Sl. No")}</th>`);
+				cfg.cols.forEach((c) => $hr.append(`<th>${esc(c.h || "")}</th>`));
+				$hr.append(`<th style="width:28px"></th>`);
+				const $tb = $t.find("tbody");
+				let n = 0;
+				// one cell; store(colid, value) saves it
+				const cell = ($td, c, cur, store, typed) => {
+					if (c.k === "choice") {
+						const $s = $(`<div class="tre-seg"></div>`).appendTo($td);
+						(c.o || "").split(",").map((x) => x.trim()).filter(Boolean).forEach((o) => {
+							$(`<button class="${cur === o ? "on" : ""}">${esc(o)}</button>`).appendTo($s).on("click", (e) => {
+								e.preventDefault();
+								const on = !$(e.currentTarget).hasClass("on");
+								store(c.id, on ? o : "");
+								$s.find("button").removeClass("on");
+								if (on) $(e.currentTarget).addClass("on");
+							});
+						});
+					} else if (typed) {
+						$(`<input placeholder="…">`).val(cur || "").appendTo($td).on("input", (e) => store(c.id, e.target.value));
+					} else {
+						$td.text(cur || "");
+					}
+				};
+				// rows read from the source
+				data.forEach((row) => {
+					const hidden = cfg.hide.includes(row.name);
+					const $tr = $(`<tr${hidden ? ' style="opacity:.4;text-decoration:line-through"' : ""}></tr>`).appendTo($tb);
+					if (r.sl_no) $tr.append(`<td style="text-align:center">${hidden ? "" : ++n}</td>`);
+					const mine = cfg.vals[row.name] || {};
+					const store = (id, v) => { cfg.vals[row.name] = Object.assign(cfg.vals[row.name] || {}, { [id]: v }); this.dt_save(r, cfg); };
+					cfg.cols.forEach((c) => {
+						const $td = $(`<td></td>`).appendTo($tr);
+						if (c.k === "text" || c.k === "choice") cell($td, c, mine[c.id], store, true);
+						else cell($td, c, (row.cells || {})[c.f], store, false);
+					});
+					$(`<td style="text-align:center"><button class="btn btn-xs btn-link" title="${hidden ? __("Print this row again") : __("Don't print this row")}">${hidden ? "↺" : "✕"}</button></td>`)
+						.appendTo($tr).find("button").on("click", (e) => {
+							e.preventDefault();
+							cfg.hide = hidden ? cfg.hide.filter((x) => x !== row.name) : cfg.hide.concat([row.name]);
+							this.dt_save(r, cfg); draw_rows();
+						});
+				});
+				// rows added by hand – every column is typed
+				cfg.extra.forEach((ex, i) => {
+					const $tr = $(`<tr style="background:rgba(36,144,239,.05)"></tr>`).appendTo($tb);
+					if (r.sl_no) $tr.append(`<td style="text-align:center">${++n}</td>`);
+					const store = (id, v) => { ex[id] = v; this.dt_save(r, cfg); };
+					cfg.cols.forEach((c) => cell($(`<td></td>`).appendTo($tr), c, ex[c.id], store, true));
+					$(`<td style="text-align:center"><button class="btn btn-xs btn-link" title="${__("Remove this row")}">✕</button></td>`)
+						.appendTo($tr).find("button").on("click", (e) => {
+							e.preventDefault();
+							cfg.extra.splice(i, 1);
+							this.dt_save(r, cfg); draw_rows();
+						});
+				});
+				if (!data.length && !cfg.extra.length) {
+					const tpl = this.frm.doctype === "Technical Report Template";
+					$tb.append(`<tr><td colspan="${cfg.cols.length + 2}" class="tre-dt-note">${tpl ? __("The rows are filled from each report's linked document.")
+						: __("No rows found – link the document on the report (e.g. the Evaluation Report) or change the filter.")}</td></tr>`);
+				}
+				const $add = $(`<button class="btn btn-xs btn-default" style="margin-top:4px">+ ${__("Add row")}</button>`).appendTo($rows);
+				$add.on("click", (e) => {
+					e.preventDefault();
+					cfg.extra.push({ id: uid() });
+					this.dt_save(r, cfg); draw_rows();
+					$rows.find("tbody tr:last input").first().trigger("focus");
+				});
+				const shown = data.length - data.filter((x) => cfg.hide.includes(x.name)).length;
+				$rows.append(`<div class="tre-dt-note">${__("{0} rows from the source (read again every time the report is printed) + {1} added by hand. ✕ hides a source row from the PDF.", [shown, cfg.extra.length])}</div>`);
+			};
+
+			const fetch_rows = () => {
+				data = null; draw_rows();
+				if (!r.source) return;
+				frappe.call({
+					method: "tsl_reports.data_table.get_rows",
+					args: { doc: this.frm.doc, source: r.source, col_config: JSON.stringify({ ff: cfg.ff || "", fv: cfg.fv || "" }) },
+				}).then((m) => { data = ((m && m.message) || {}).rows || []; draw_rows(); })
+					.catch(() => { data = []; draw_rows(); });
+			};
+
+			const set_source = (v, first) => {
+				this.set(r, "source", v);
+				if (!cfg.cols.length) {
+					const fl = fields();
+					const pick = fl.filter((f) => f.in_list_view).length ? fl.filter((f) => f.in_list_view) : fl;
+					cfg.cols = pick.slice(0, 3).map((f) => ({ id: uid(), h: f.label, f: f.fieldname }));
+					this.dt_save(r, cfg);
+				}
+				if (!first) { cfg.ff = ""; cfg.fv = ""; $fv.val(""); this.dt_save(r, cfg); }
+				draw_filter(); draw_cols(); fetch_rows();
+			};
+
+			this.dt_sources().then((list) => {
+				sources = list;
+				$src.empty().append(`<option value="">${__("Choose a table…")}</option>`);
+				list.forEach((s) => $src.append(`<option value="${esc(s.source)}">${esc(s.label)}</option>`));
+				if (r.source && !list.some((s) => s.source === r.source)) $src.append(`<option value="${esc(r.source)}">${esc(r.source)}</option>`);
+				if (!r.source && !cfg.cols.length && list.length && list[0].linked) {
+					$src.val(list[0].source);
+					set_source(list[0].source, true); // e.g. Evaluation Report › Items, picked for you
+					return;
+				}
+				$src.val(r.source || "");
+				draw_filter(); draw_cols(); fetch_rows();
+			});
+			draw_cols(); draw_rows();
+
+			$src.on("change", () => set_source($src.val(), false));
+			$w.find(".tre-dt-reload").on("click", (e) => { e.preventDefault(); fetch_rows(); });
+			$w.find(".tre-dt-add button").on("click", (e) => {
+				e.preventDefault();
+				const k = e.currentTarget.dataset.k;
+				if (k === "field") {
+					const f = fields().find((x) => !cfg.cols.some((c) => c.f === x.fieldname)) || fields()[0];
+					cfg.cols.push({ id: uid(), h: f ? f.label : "", f: f ? f.fieldname : "" });
+				} else if (k === "text") cfg.cols.push({ id: uid(), h: __("Remarks"), k: "text" });
+				else cfg.cols.push({ id: uid(), h: "Pass / Fail / N/A", k: "choice", o: "Pass, Fail, N/A" });
+				this.dt_save(r, cfg); draw_cols(); draw_rows();
+			});
+			$w.find(".tre-dt-sl").on("change", (e) => { this.set(r, "sl_no", e.target.checked ? 1 : 0); draw_rows(); });
+			$ff.on("change", () => { cfg.ff = $ff.val(); this.dt_save(r, cfg); if (cfg.fv) fetch_rows(); });
+			$fv.on("change", () => { cfg.fv = $fv.val(); this.dt_save(r, cfg); fetch_rows(); });
 		}
 
 		// --------------------------------------------------------- data ops
@@ -1103,7 +1368,7 @@ frappe.provide("tsl_reports");
 
 	// ------------------------------------------------------------------ public API
 	tsl_reports.BLOCK_FIELDS = ["block_type", "title", "content", "value", "expected", "status",
-		"image", "columns", "image_height", "col_labels", "no_number", "col4", "image_from", "choices", "allow_break", "status_labels"];
+		"image", "columns", "image_height", "col_labels", "no_number", "col4", "image_from", "choices", "allow_break", "status_labels", "source", "col_config", "sl_no"];
 	tsl_reports.BlockEditor = BlockEditor;
 	tsl_reports.label_defaults = { test: ["Pass", "Fail", "N/A"], check: ["Done", "N/A"] };
 	tsl_reports.load_label_defaults = function () {

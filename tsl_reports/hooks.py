@@ -17,6 +17,7 @@ doctype_js = {
 	],
 	"Technical Report Template": ["public/js/tr_block_editor.js"],
 }
+doctype_list_js = {TARGET_DOCTYPE: "public/js/evaluation_technical_report_list.js"}
 
 # Creates the tr_* custom fields on the report DocType + Employee signature field,
 # and installs the starter templates (only if they don't already exist).
@@ -26,3 +27,6 @@ before_uninstall = "tsl_reports.setup.install.before_uninstall"
 
 # Fill the values of "Extra Header Info" / "Header References" rows from the report and its job document
 doc_events = {TARGET_DOCTYPE: {"validate": "tsl_reports.header_fill.on_validate"}}
+
+# Jinja methods for the print format
+jinja = {"methods": ["tsl_reports.data_table.data_table"]}

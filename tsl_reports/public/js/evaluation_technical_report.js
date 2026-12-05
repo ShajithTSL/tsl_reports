@@ -3,7 +3,7 @@
 
 const TR_TEMPLATE = "Technical Report Template";
 const TR_BLOCK_FIELDS = ["block_type", "title", "content", "value", "expected", "status",
-	"image", "columns", "image_height", "col_labels", "no_number", "col4", "image_from", "choices", "allow_break", "status_labels"];
+	"image", "columns", "image_height", "col_labels", "no_number", "col4", "image_from", "choices", "allow_break", "status_labels", "source", "col_config", "sl_no"];
 const TR_CUSTOMER_FIELDS = ["customer", "client", "customer_name", "client_name"];
 
 const tr = {
@@ -46,7 +46,7 @@ const tr = {
 			if (replace || !(frm.doc.tr_signatories || []).length) {
 				frm.clear_table("tr_signatories");
 				(tpl.signatories || []).forEach((r) => frm.add_child("tr_signatories", {
-					role: r.role, employee: r.employee, full_name: r.full_name,
+					role: r.role, technician: r.technician, full_name: r.full_name,
 					designation: r.designation, signature: r.signature, company_line: r.company_line,
 				}));
 			}

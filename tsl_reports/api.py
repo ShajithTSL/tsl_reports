@@ -161,6 +161,10 @@ def save_as_template(source_name, template_name, report_type=None, customer=None
 			row.pop("status", None)  # results are job-specific
 		if r.block_type == "Test Row":
 			row.pop("value", None)  # actual readings are job-specific
+		if r.block_type == "Data Table" and row.get("col_config"):
+			from tsl_reports.data_table import strip_values
+
+			row["col_config"] = strip_values(row["col_config"])  # keep the columns, not this job's ticks
 		tpl.append("blocks", row)
 	for r in src.get("tr_signatories") or []:
 		tpl.append("signatories", _row(r, ("role", "technician", "full_name", "designation", "company_line")))

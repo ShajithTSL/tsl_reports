@@ -1,7 +1,7 @@
 {
  "actions": [],
  "creation": "2026-10-27 10:00:00.000000",
- "modified": "2026-11-05 10:00:00.000000",
+ "modified": "2026-12-05 12:00:00.000000",
  "owner": "Administrator",
  "modified_by": "Administrator",
  "doctype": "DocType",
@@ -26,14 +26,17 @@
   "image_height",
   "col_labels",
   "no_number",
-  "allow_break"
+  "allow_break",
+  "source",
+  "col_config",
+  "sl_no"
  ],
  "fields": [
   {
    "fieldname": "block_type",
    "fieldtype": "Select",
    "label": "Block Type",
-   "options": "Heading\nSub Heading\nText\nInfo Table\nKey-Value\nTable Row\nChecklist Row\nOptions Row\nTest Row\nImage\nSpacer\nPage Break",
+   "options": "Heading\nSub Heading\nText\nInfo Table\nKey-Value\nTable Row\nChecklist Row\nOptions Row\nTest Row\nData Table\nImage\nSpacer\nPage Break",
    "reqd": 1,
    "in_list_view": 1,
    "columns": 2,
@@ -96,7 +99,7 @@
    "fieldtype": "Data",
    "label": "Status Labels",
    "depends_on": "eval:[\"Test Row\",\"Checklist Row\"].includes(doc.block_type)",
-   "description": "Optional, first row of the table. Names printed for the result boxes, comma separated, in this order \u2013 test rows: Pass, Fail, N/A (e.g. OK, Faulty, N/A); checklist rows: Done, N/A. Empty = the default from TSL Report Settings."
+   "description": "Optional, first row of the table. Names printed for the result boxes, comma separated, in this order – test rows: Pass, Fail, N/A (e.g. OK, Faulty, N/A); checklist rows: Done, N/A. Empty = the default from TSL Report Settings."
   },
   {
    "fieldname": "image",
@@ -131,7 +134,7 @@
    "fieldtype": "Data",
    "label": "Column Headers",
    "depends_on": "eval:[\"Key-Value\",\"Table Row\",\"Checklist Row\",\"Test Row\",\"Options Row\"].includes(doc.block_type)",
-   "description": "Optional, comma separated. Set on the FIRST row of a table. For Table Row, the number of headers (2\u20134) sets the number of columns, e.g. Description, Model, Calibration Date"
+   "description": "Optional, comma separated. Set on the FIRST row of a table. For Table Row, the number of headers (2–4) sets the number of columns, e.g. Description, Model, Calibration Date"
   },
   {
    "fieldname": "no_number",
@@ -145,6 +148,24 @@
    "label": "Allow Page Break",
    "depends_on": "eval:[\"Heading\",\"Sub Heading\"].includes(doc.block_type)",
    "description": "Unticked (default): this section is kept together on one page. Ticked: the section may break across pages."
+  },
+  {
+   "fieldname": "source",
+   "fieldtype": "Data",
+   "label": "Rows From",
+   "description": "Data Table: child table to read, e.g. evaluation_report.items (Link field . table) or items"
+  },
+  {
+   "fieldname": "col_config",
+   "fieldtype": "Long Text",
+   "label": "Columns (JSON)",
+   "description": "Data Table: columns and the values typed per row"
+  },
+  {
+   "fieldname": "sl_no",
+   "fieldtype": "Check",
+   "label": "Show Sl. No",
+   "description": "Tables: print a Sl. No column (set on the first row of a table)"
   }
  ],
  "permissions": [],
