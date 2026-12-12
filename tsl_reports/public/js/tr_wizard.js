@@ -428,9 +428,16 @@ frappe.provide("tsl_reports");
 			$opts.find("select").on("change", (e) => { this.state.photo_columns = e.target.value; });
 			$opts.find(".ov").on("change", (e) => { this.state.overall_photo_first = e.target.checked; draw(); });
 			$opts.find(".pick").on("click", () => {
-				const $f = $(`<input type="file" accept="image/*" multiple style="display:none">`).appendTo(document.body);
-				$f.on("change", () => { this.upload($f[0].files).then(draw); $f.remove(); });
-				$f.trigger("click");
+				const add = (files, from_camera) => this.upload(files).then(() => {
+					draw();
+					if (from_camera) tsl_reports.ask_another(() => tsl_reports.open_picker(true, false, add));
+				});
+				if (tsl_reports.choose_images) tsl_reports.choose_images({ multiple: true, on_files: add });
+				else {
+					const $f = $(`<input type="file" accept="image/*" multiple style="display:none">`).appendTo(document.body);
+					$f.on("change", () => { add($f[0].files, false); $f.remove(); });
+					$f.trigger("click");
+				}
 			});
 			$drop.on("dragover", (e) => { e.preventDefault(); $drop.addClass("over"); })
 				.on("dragleave", () => $drop.removeClass("over"))

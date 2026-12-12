@@ -118,8 +118,8 @@
     {%- if x.company_line %}{% set sg.com = true %}{% endif -%}{%- if x.sign_date %}{% set sg.dat = true %}{% endif -%}
   {%- endfor -%}
   {%- set note_lines = ((doc.get("tr_signoff_note") or "")|length / 120)|round(0, "ceil")|int -%}
-  {%- set sig_h = 6 + (21 if sg.img else 0) + 5 + (4 if sg.des else 0) + (4 if sg.com else 0) + (4 if sg.dat else 0) + note_lines * 5 + 4 -%}
-  {%- set mb = mb + (sig_h * 1.2)|round(0, "ceil")|int -%}
+  {%- set sig_h = 6 + (16 if sg.img else 0) + 5 + (4 if sg.des else 0) + (4 if sg.com else 0) + (4 if sg.dat else 0) + note_lines * 5 + 4 -%}
+  {%- set mb = mb + (sig_h * 1.05)|round(0, "ceil")|int -%}
 {%- endif -%}
 
 {#- ------------------------------------------------------------------
@@ -201,13 +201,13 @@
   table.phbox img { max-width: 100%; border: 1px solid #ccc; }
   .figcap { font-size: 8pt; font-style: italic; color: {{ PC }}; margin-top: 1mm; line-height: 1.25; }
 
-  .signoff { page-break-inside: avoid; margin-top: 8mm; }
+  .signoff { page-break-inside: avoid; margin-top: 5mm; }
   #tr-sig-foot .signoff { margin-top: 0; }
   .signoff .note { font-size: 9.5pt; margin-bottom: 4mm; }
   table.sig { width: 100%; table-layout: fixed; border-collapse: collapse; }
   table.sig td { vertical-align: top; text-align: center; padding: 0 4mm; }
-  .sig .role { font-weight: bold; color: {{ HC }}; font-size: 10pt; margin-bottom: 2mm; }
-  .sig .img { height: 18mm; } .sig .img img { max-height: 18mm; max-width: 45mm; }
+  .sig .role { font-weight: bold; color: {{ HC }}; font-size: 10pt; margin-bottom: 1mm; }
+  .sig .img { height: 14mm; } .sig .img img { max-height: 14mm; max-width: 40mm; }
   .sig .line { border-top: 1px solid #888; margin: 0 6mm 1.5mm 6mm; }
   .sig .name { font-weight: bold; } .sig .small { font-size: 8.5pt; color: #555; }
   table.grid td.sigimg img { max-height: 12mm; max-width: 40mm; }
@@ -591,7 +591,7 @@
 
 <div id="footer-html">
   {%- if sig_bottom %}
-  <div id="tr-sig-foot" style="padding-bottom:3mm; font-family:Arial, Helvetica, &quot;DejaVu Sans&quot;, sans-serif; font-size:10pt; color:#222;">{{ sigblock() }}</div>
+  <div id="tr-sig-foot" style="padding-bottom:2mm; font-family:Arial, Helvetica, &quot;DejaVu Sans&quot;, sans-serif; font-size:10pt; color:#222;">{{ sigblock() }}</div>
   <script>
     /* sign-off only on the last page: wkhtmltopdf passes ?page=..&topage=.. to the footer */
     (function () {

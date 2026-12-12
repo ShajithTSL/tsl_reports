@@ -126,6 +126,7 @@ The form has four simple sections: **Report Setup**, **Extra Header Info**, **Re
 3. **Photos**
    - **+ Add Photos** – pick many photos at once. They fill the template's empty photo slots first (in order), then new photo blocks are added.
    - Or **drag photos from your computer** straight onto the editor (dropped on a block = inserted after it; dropped on an empty photo slot = fills it).
+   - **On a phone or tablet**, + Add Photos (or tapping a photo) asks **Take Photo** (opens the rear camera) or **Choose from Gallery** (several at once). After a camera photo, **Take Another** opens the camera again for the next one. On a computer the file picker opens as before.
    - Click a thumbnail to replace it. *Photos per row* (1/2/3) and *Size* apply to the whole photo group.
    - Photos are compressed on upload. Empty photo slots are skipped when printing.
 4. **Preview**

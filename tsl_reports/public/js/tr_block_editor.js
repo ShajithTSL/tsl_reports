@@ -407,6 +407,12 @@ frappe.provide("tsl_reports");
 				<div class="trp-title">${__("Start this report")}</div>
 				<div class="trp-sub">${this.template_picker ? __("Pick a template, or let the wizard write it with tick boxes.") : __("Add blocks below.")}</div>
 			</div>`).appendTo($l);
+			if (this.on_wizard) {
+				$(`<div class="trp-wiz"><div class="ic">✨</div>
+					<div><b>${__("Quick Report Wizard")}</b><small>${__("Tick findings, add photos, done")}</small></div>
+					<button class="btn btn-primary btn-xs">${__("Start")}</button></div>`)
+					.appendTo($e).on("click", () => this.on_wizard(this.frm));
+			}
 			if (!this.template_picker) return;
 
 			const $hd = $(`<div class="trp-hd"><span class="t"></span><span class="c"></span>
@@ -1210,12 +1216,23 @@ frappe.provide("tsl_reports");
 
 		// --------------------------------------------------------- photos
 		pick_photos(index, replace_row) {
-			const $f = $(`<input type="file" accept="image/*" ${replace_row ? "" : "multiple"} style="display:none">`).appendTo(document.body);
-			$f.on("change", () => {
-				this.upload_files($f[0].files, index, replace_row);
-				$f.remove();
+			// phones / tablets: choose Camera or Gallery; computers: file picker as before
+			tsl_reports.choose_images({
+				multiple: !replace_row,
+				on_files: async (files, from_camera) => {
+					const next = await this.upload_files(files, index, replace_row);
+					if (from_camera && !replace_row && next != null) {
+						tsl_reports.ask_another(() => this.pick_camera_again(next));
+					}
+				},
 			});
-			$f.trigger("click");
+		}
+
+		pick_camera_again(index) {
+			tsl_reports.open_picker(true, false, async (files) => {
+				const next = await this.upload_files(files, index);
+				if (next != null) tsl_reports.ask_another(() => this.pick_camera_again(next));
+			});
 		}
 
 		async upload_files(files, index, replace_row) {
@@ -1251,6 +1268,7 @@ frappe.provide("tsl_reports");
 				this.after_change(true);
 				if (done) frappe.show_alert({ message: __("{0} photo(s) added – add a caption to each", [done]), indicator: "green" });
 			}
+			return done ? at : null; // where the next photo goes
 		}
 
 		empty_image_run(index) {
@@ -1365,6 +1383,52 @@ frappe.provide("tsl_reports");
 		"image", "columns", "image_height", "col_labels", "no_number", "col4", "image_from", "choices", "allow_break", "status_labels", "source", "col_config", "sl_no"];
 	tsl_reports.BlockEditor = BlockEditor;
 	tsl_reports.label_defaults = { test: ["Pass", "Fail", "N/A"], check: ["Done", "N/A"] };
+
+	// ------------------------------------------------------------------ photo source: camera or gallery
+	tsl_reports.is_mobile = function () {
+		const ua = navigator.userAgent || "";
+		return /Android|iPhone|iPad|iPod|Mobile|Silk|Kindle/i.test(ua) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(ua));
+	};
+
+	// camera = open the camera directly (rear camera); otherwise the gallery / file picker
+	tsl_reports.open_picker = function (camera, multiple, on_files) {
+		const $f = $(`<input type="file" accept="image/*" ${camera ? 'capture="environment"' : ""} ${multiple && !camera ? "multiple" : ""} style="display:none">`)
+			.appendTo(document.body);
+		$f.on("change", () => {
+			const files = $f[0].files;
+			$f.remove();
+			if (files && files.length) on_files(files, camera);
+		});
+		$f.trigger("click");
+	};
+
+	tsl_reports.choose_images = function ({ multiple, on_files }) {
+		if (!tsl_reports.is_mobile()) return tsl_reports.open_picker(false, multiple, on_files);
+		const d = new frappe.ui.Dialog({ title: __("Add Photo") });
+		const $b = $(`<div class="tr-src">
+			<button class="btn btn-primary btn-lg btn-block" data-c="1">📷&nbsp; ${__("Take Photo")}</button>
+			<button class="btn btn-default btn-lg btn-block" data-c="0">🖼&nbsp; ${multiple ? __("Choose from Gallery (several)") : __("Choose from Gallery")}</button>
+		</div>`).appendTo(d.body);
+		$b.find("button").css({ padding: "14px", "font-size": "16px", "margin-bottom": "10px" });
+		$b.find("button").on("click", (e) => {
+			const camera = e.currentTarget.dataset.c === "1";
+			// open the picker inside the tap itself (phones only allow it from a user action), then close the dialog
+			tsl_reports.open_picker(camera, multiple, on_files);
+			d.hide();
+		});
+		d.show();
+	};
+
+	tsl_reports.ask_another = function (again) {
+		const d = new frappe.ui.Dialog({
+			title: __("Photo added"),
+			primary_action_label: "📷 " + __("Take Another"),
+			primary_action: () => { again(); d.hide(); },
+			secondary_action_label: __("Done"),
+			secondary_action: () => d.hide(),
+		});
+		d.show();
+	};
 	tsl_reports.load_label_defaults = function () {
 		if (!frappe.db || !frappe.db.get_value) return Promise.resolve();
 		tsl_reports._labels_loaded = true;  // re-read on every form load, so Settings changes show up at once
