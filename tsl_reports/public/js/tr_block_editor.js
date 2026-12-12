@@ -1218,6 +1218,7 @@ frappe.provide("tsl_reports");
 		pick_photos(index, replace_row) {
 			// phones / tablets: choose Camera or Gallery; computers: file picker as before
 			tsl_reports.choose_images({
+				frm: this.frm,
 				multiple: !replace_row,
 				on_files: async (files, from_camera) => {
 					const next = await this.upload_files(files, index, replace_row);
@@ -1229,14 +1230,15 @@ frappe.provide("tsl_reports");
 		}
 
 		pick_camera_again(index) {
-			tsl_reports.open_picker(true, false, async (files) => {
+			tsl_reports.take_photo(this.frm, async (files) => {
 				const next = await this.upload_files(files, index);
 				if (next != null) tsl_reports.ask_another(() => this.pick_camera_again(next));
 			});
 		}
 
 		async upload_files(files, index, replace_row) {
-			files = Array.from(files || []).filter((f) => /^image\//.test(f.type));
+			// File objects are uploaded here; strings are URLs already uploaded (phone: reviewed / cropped first)
+			files = Array.from(files || []).filter((f) => typeof f === "string" || /^image\//.test(f.type));
 			if (!files.length) return frappe.show_alert({ message: __("Please choose image files"), indicator: "orange" });
 
 			// fill empty photo placeholders (from templates) first, in order
@@ -1247,7 +1249,7 @@ frappe.provide("tsl_reports");
 			frappe.show_progress(__("Uploading photos"), 0, files.length, __("Please wait…"));
 			try {
 				for (const f of files) {
-					const url = await this.upload(f);
+					const url = typeof f === "string" ? f : await this.upload(f);
 					const target = placeholders.shift();
 					if (target) {
 						target.image = url;
@@ -1402,7 +1404,45 @@ frappe.provide("tsl_reports");
 		$f.trigger("click");
 	};
 
-	tsl_reports.choose_images = function ({ multiple, on_files }) {
+	// Phones: show the picked / taken photos in Frappe's own upload dialog first – there each photo can be
+	// cropped (crop icon), removed or kept – then they are uploaded and their URLs handed on.
+	tsl_reports.review_upload = function (frm, files, on_urls) {
+		if (!frappe.ui.FileUploader) return on_urls(files);
+		const urls = [];
+		let up;
+		try {
+			up = new frappe.ui.FileUploader({
+				files: Array.from(files),
+				doctype: frm && !frm.is_new() ? frm.doctype : null,
+				docname: frm && !frm.is_new() ? frm.docname : null,
+				folder: "Home/Attachments",
+				allow_multiple: true,
+				make_attachments_public: true,
+				disable_file_browser: true,
+				dialog_title: __("Crop or upload photo"),
+				restrictions: { allowed_file_types: ["image/*"] },
+				on_success: (file_doc) => { if (file_doc && file_doc.file_url) urls.push(file_doc.file_url); },
+			});
+		} catch (e) {
+			console.error(e);
+			return on_urls(files);
+		}
+		// older uploaders ignore "files": add them
+		try {
+			const u = up.uploader;
+			const have = u && (u.files && (u.files.value || u.files));
+			if (u && u.add_files && have && !have.length) u.add_files(Array.from(files));
+		} catch (e) { /* ignore */ }
+		if (up.dialog) {
+			up.dialog.$wrapper.on("hidden.bs.modal", () => { if (urls.length) on_urls(urls.slice()); });
+		}
+	};
+
+	tsl_reports.take_photo = function (frm, on_files) {
+		tsl_reports.open_picker(true, false, (files) => tsl_reports.review_upload(frm, files, (urls) => on_files(urls, true)));
+	};
+
+	tsl_reports.choose_images = function ({ frm, multiple, on_files }) {
 		if (!tsl_reports.is_mobile()) return tsl_reports.open_picker(false, multiple, on_files);
 		const d = new frappe.ui.Dialog({ title: __("Add Photo") });
 		const $b = $(`<div class="tr-src">
@@ -1413,7 +1453,7 @@ frappe.provide("tsl_reports");
 		$b.find("button").on("click", (e) => {
 			const camera = e.currentTarget.dataset.c === "1";
 			// open the picker inside the tap itself (phones only allow it from a user action), then close the dialog
-			tsl_reports.open_picker(camera, multiple, on_files);
+			tsl_reports.open_picker(camera, multiple, (files) => tsl_reports.review_upload(frm, files, (urls) => on_files(urls, camera)));
 			d.hide();
 		});
 		d.show();

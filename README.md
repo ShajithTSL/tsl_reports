@@ -126,7 +126,7 @@ The form has four simple sections: **Report Setup**, **Extra Header Info**, **Re
 3. **Photos**
    - **+ Add Photos** – pick many photos at once. They fill the template's empty photo slots first (in order), then new photo blocks are added.
    - Or **drag photos from your computer** straight onto the editor (dropped on a block = inserted after it; dropped on an empty photo slot = fills it).
-   - **On a phone or tablet**, + Add Photos (or tapping a photo) asks **Take Photo** (opens the rear camera) or **Choose from Gallery** (several at once). After a camera photo, **Take Another** opens the camera again for the next one. On a computer the file picker opens as before.
+   - **On a phone or tablet**, + Add Photos (or tapping a photo) asks **Take Photo** (opens the rear camera) or **Choose from Gallery** (several at once). Before uploading, the photos open in Frappe's upload dialog, where the **crop** icon on each photo crops it (free or 1:1, 4:3 …) – then **Upload**. After a camera photo, **Take Another** opens the camera again for the next one. On a computer the file picker opens as before.
    - Click a thumbnail to replace it. *Photos per row* (1/2/3) and *Size* apply to the whole photo group.
    - Photos are compressed on upload. Empty photo slots are skipped when printing.
 4. **Preview**
@@ -173,6 +173,10 @@ Rename a table's columns via the *Column headers* box on the first row (e.g. `Co
 - **Use Automatically for Customer** – that customer's reports get this header without anyone choosing it.
 
 On a report: **Report Setup ▸ Header Format** picks the header (customer-specific > default, chosen automatically on new reports). The **Header References** section holds this report's contract / PO numbers – filled from the format, edit per report. **Report ▸ Save Header as Format** saves the current header and its references as a new format (e.g. one per customer contract). **Preview on Latest Report** on a header format shows it as a PDF. Templates can carry a header format too.
+
+### Sign-off at the bottom of the last page
+
+*Report Header Format ▸ Sign-Off Position = Bottom of last page.* On Frappe v15 the PDF is made in two passes (`tsl_reports/pdf.py`, Frappe's `pdf_generator` hook; the print format's *PDF Generator* is set to `tsl_reports` on migrate): the sign-off is printed after the content, then moved down to the bottom of the page it is on – no space is kept free on the other pages. If it does not fit on the last page it goes to the next page, at the bottom. On older Frappe versions it stays in the page footer (space kept free on every page). The HTML print view shows it right after the content.
 
 ## Customising the PDF
 

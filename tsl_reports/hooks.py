@@ -29,4 +29,7 @@ before_uninstall = "tsl_reports.setup.install.before_uninstall"
 doc_events = {TARGET_DOCTYPE: {"validate": "tsl_reports.header_fill.on_validate"}}
 
 # Jinja methods for the print format
-jinja = {"methods": ["tsl_reports.data_table.data_table"]}
+jinja = {"methods": ["tsl_reports.data_table.data_table", "tsl_reports.pdf.two_pass_available"]}
+
+# Sign-off at the bottom of the last page without empty space on the other pages (Frappe v15)
+pdf_generator = "tsl_reports.pdf.pdf_generator"

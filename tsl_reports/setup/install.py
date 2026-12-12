@@ -255,6 +255,9 @@ def reload_print_format():
 
 def after_migrate():
 	reload_print_format()
+	from tsl_reports.pdf import set_generator
+
+	set_generator()
 	setup_fields()
 	install_header_formats()
 	# your own templates / header formats / phrases exported with setup.library.export_library

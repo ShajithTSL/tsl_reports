@@ -430,9 +430,9 @@ frappe.provide("tsl_reports");
 			$opts.find(".pick").on("click", () => {
 				const add = (files, from_camera) => this.upload(files).then(() => {
 					draw();
-					if (from_camera) tsl_reports.ask_another(() => tsl_reports.open_picker(true, false, add));
+					if (from_camera) tsl_reports.ask_another(() => tsl_reports.take_photo(this.frm, add));
 				});
-				if (tsl_reports.choose_images) tsl_reports.choose_images({ multiple: true, on_files: add });
+				if (tsl_reports.choose_images) tsl_reports.choose_images({ frm: this.frm, multiple: true, on_files: add });
 				else {
 					const $f = $(`<input type="file" accept="image/*" multiple style="display:none">`).appendTo(document.body);
 					$f.on("change", () => { add($f[0].files, false); $f.remove(); });
@@ -466,12 +466,17 @@ frappe.provide("tsl_reports");
 		}
 
 		async upload(files) {
-			files = Array.from(files || []).filter((f) => /^image\//.test(f.type));
+			files = Array.from(files || []).filter((f) => typeof f === "string" || /^image\//.test(f.type));
 			if (!files.length) return;
 			let done = 0;
 			frappe.show_progress(__("Uploading photos"), 0, files.length);
 			try {
 				for (const f of files) {
+					if (typeof f === "string") { // already uploaded (reviewed / cropped on a phone)
+						this.state.photos.push({ image: f, caption: "" });
+						done++;
+						continue;
+					}
 					const fd = new FormData();
 					fd.append("file", f, f.name);
 					fd.append("is_private", UPLOAD_PRIVATE);

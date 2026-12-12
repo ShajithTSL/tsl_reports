@@ -111,7 +111,11 @@
 {#- sign-off position: "Bottom of last page" (in the page footer) or "After content" -#}
 {%- set signers0 = doc.get("tr_signatories") or [] -%}
 {%- set sig_bottom = (HF.signoff_position or "Bottom of last page") == "Bottom of last page" and (signers0 or doc.get("tr_signoff_note")) -%}
-{%- if sig_bottom -%}
+{#- two-pass PDF (tsl_reports/pdf.py): the sign-off is printed after the content and moved down to the bottom of the
+    last page – no space kept free on the other pages. Without it (older Frappe): in the page footer as before. -#}
+{%- set sig_flow = sig_bottom and two_pass_available() -%}
+{%- set sig_foot = sig_bottom and not sig_flow -%}
+{%- if sig_foot -%}
   {%- set sg = namespace(img=false, des=false, com=false, dat=false) -%}
   {%- for x in signers0 -%}
     {%- if x.signature %}{% set sg.img = true %}{% endif -%}{%- if x.designation %}{% set sg.des = true %}{% endif -%}
@@ -215,6 +219,8 @@
   .endmark b { letter-spacing: 1px; }
   .page-break { page-break-after: always; }
   .keep { page-break-inside: avoid; display: block; }
+  .trmk { font-size: 1px; line-height: 1px; height: 1px; color: #fff; overflow: hidden; }
+  #tr-sig-end .signoff { margin-top: 3mm; }
   .info-in-body table.hdr { margin-bottom: 9mm; }
 
   /* header / footer (also used by Frappe for every PDF page) */
@@ -584,13 +590,16 @@
 </div>
 {%- endmacro -%}
 {%- if (signers or doc.get("tr_signoff_note")) and not sig_bottom %}{{ sigblock() }}{% endif %}
+{%- if sig_flow %}
+<div id="tr-sig-end" style="page-break-inside:avoid"><div class="tr-sig-pad" style="height:0mm"></div><div class="trmk">TRSIGTOP</div>{{ sigblock() }}<div class="trmk">TRSIGEND</div></div>
+{%- endif %}
 
 {%- if doc.get("tr_show_end_marker") %}
 <div class="endmark"><b>— END OF REPORT —</b><br>{{ (HF.company_name or '')|e }}</div>
 {%- endif %}
 
 <div id="footer-html">
-  {%- if sig_bottom %}
+  {%- if sig_foot %}
   <div id="tr-sig-foot" style="padding-bottom:2mm; font-family:Arial, Helvetica, &quot;DejaVu Sans&quot;, sans-serif; font-size:10pt; color:#222;">{{ sigblock() }}</div>
   <script>
     /* sign-off only on the last page: wkhtmltopdf passes ?page=..&topage=.. to the footer */
