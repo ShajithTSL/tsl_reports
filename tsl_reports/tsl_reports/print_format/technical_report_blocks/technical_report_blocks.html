@@ -312,6 +312,9 @@
   {#- skip empty image placeholders that came from a template -#}
   {%- if not (b.block_type == "Image" and not b.image) -%}{%- set _ = blocks.append(b) -%}{%- endif -%}
 {%- endfor -%}
+{#- Keep Together (TSL Report Settings) -#}
+{%- set KEEP_MODE = frappe.db.get_value("TSL Report Settings", "TSL Report Settings", "keep_sections") or "Heading with its first block" -%}
+{%- set KEEP_MM = 110 -%}
 {%- set ns = namespace(h=0, s=0, fig=0, cols=2, size="", cell=0, tcols=3, gcount=0, t_exp=true, t_val=true, info_done=false, keep_open=false, t_lbl=[], c_lbl=[], sl=false, sn=0, close_at=-1) -%}
 
 {%- for b in blocks -%}
@@ -325,11 +328,10 @@
       - a LONGER section only keeps its heading with the first block (text, table or first photos), the rest
         flows on, so a page is not left half empty;
       - "page break" ticked on the heading: no keeping at all. -#}
-  {%- set KEEP_MM = 110 -%}
   {%- if t in ["Heading", "Sub Heading", "Page Break"] and not (t == "Sub Heading" and prev == "Heading") -%}
     {%- if ns.keep_open %}</div>{% set ns.keep_open = false %}{% endif -%}
     {%- set ns.close_at = -1 -%}
-    {%- if t != "Page Break" -%}
+    {%- if t != "Page Break" and KEEP_MODE != "Off" -%}
       {%- set bi = loop.index0 -%}
       {%- set est = namespace(mm=(12 if t == "Heading" else 9), stop=false, skip_sub=(t == "Heading"), icols=2, isize="Medium",
                               lead_mm=0, lead_end=-1, lead_type="", lead_done=false) -%}
@@ -363,7 +365,7 @@
         {%- endif -%}
       {%- endfor -%}
       {%- if not b.allow_break -%}
-        {%- if est.mm <= KEEP_MM -%}
+        {%- if est.mm <= KEEP_MM and KEEP_MODE == "Short sections on one page" -%}
           <div class="keep">{% set ns.keep_open = true %}
         {%- elif est.lead_end >= 0 and est.lead_mm + 12 <= KEEP_MM -%}
           <div class="keep">{% set ns.keep_open = true %}{% set ns.close_at = est.lead_end %}

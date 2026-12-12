@@ -1,7 +1,7 @@
 {
  "actions": [],
  "creation": "2026-10-28 10:00:00.000000",
- "modified": "2026-11-04 18:00:00.000000",
+ "modified": "2026-12-12 12:00:00.000000",
  "owner": "Administrator",
  "modified_by": "Administrator",
  "doctype": "DocType",
@@ -24,7 +24,9 @@
   "sb_status",
   "test_labels",
   "cb_status",
-  "check_labels"
+  "check_labels",
+  "sb_pages",
+  "keep_sections"
  ],
  "fields": [
   {
@@ -37,7 +39,7 @@
    "fieldtype": "Link",
    "label": "Job / Source Document Type",
    "options": "DocType",
-   "description": "The document your jobs live in (e.g. Serial No, Issue, Work Order, Job Card). Picking one in the wizard copies client, equipment, model, serial\u2026 into the report."
+   "description": "The document your jobs live in (e.g. Serial No, Issue, Work Order, Job Card). Picking one in the wizard copies client, equipment, model, serial… into the report."
   },
   {
    "fieldname": "field_map",
@@ -96,7 +98,7 @@
    "fieldtype": "Data",
    "label": "Test Result Labels",
    "default": "Pass, Fail, N/A",
-   "description": "Printed names for the three result boxes of test rows, in the order Pass, Fail, N/A \u2013 e.g. OK, Faulty, N/A. A single table can override this (Status Labels on its first row)."
+   "description": "Printed names for the three result boxes of test rows, in the order Pass, Fail, N/A – e.g. OK, Faulty, N/A. A single table can override this (Status Labels on its first row)."
   },
   {
    "fieldname": "cb_status",
@@ -108,6 +110,19 @@
    "label": "Checklist Labels",
    "default": "Done, N/A",
    "description": "Printed names for checklist boxes, in the order Done, N/A."
+  },
+  {
+   "fieldname": "sb_pages",
+   "fieldtype": "Section Break",
+   "label": "Page Breaks in the PDF"
+  },
+  {
+   "fieldname": "keep_sections",
+   "fieldtype": "Select",
+   "label": "Keep Together",
+   "options": "Heading with its first block\nShort sections on one page\nOff",
+   "default": "Heading with its first block",
+   "description": "Heading with its first block: a heading never sits alone at the bottom of a page – the least empty space. Short sections on one page: a section up to about 11 cm moves to the next page whole (can leave gaps). Off: content just flows. Photo rows and table rows are never split either way."
   }
  ],
  "permissions": [

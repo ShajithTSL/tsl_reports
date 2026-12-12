@@ -153,7 +153,7 @@ Templates (**Technical Report Template** list) use the same visual editor.
 | Page break | forces a new page | – |
 | Table from Evaluation Report | rows read straight from a child table – e.g. the linked **Evaluation Report › Items** – every time the report is printed. Pick the columns (any field of the row), add **Custom text** columns (typed per row) and **Choices** columns (tick boxes, e.g. *Pass, Fail, N/A* – one picked per row). Optional filter *Only rows where Status = Faulty*. **+ Add row** adds your own rows (every column typed, printed after the source rows); **✕** on a source row leaves it out of the PDF (↺ brings it back). | – |
 
-**Page breaks:** a short section (heading with its text, tables and photos – up to about 11 cm) is kept on one page. A longer section only keeps its heading with the first text / table / photo row and then flows on, so pages are not left half empty. Tick **page break** on a heading to let that section split anywhere.
+**Page breaks:** *TSL Report Settings ▸ Keep Together* – **Heading with its first block** (default: a heading never sits alone at the bottom of a page, least empty space), **Short sections on one page** (a section up to about 11 cm moves to the next page whole), or **Off**. Photo rows and table rows are never split. Tick **page break** on a heading to let that section split anywhere.
 
 Rename a table's columns via the *Column headers* box on the first row (e.g. `Component, Inspection Type`).
 

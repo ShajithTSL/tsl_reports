@@ -407,7 +407,6 @@ frappe.provide("tsl_reports");
 				<div class="trp-title">${__("Start this report")}</div>
 				<div class="trp-sub">${this.template_picker ? __("Pick a template, or let the wizard write it with tick boxes.") : __("Add blocks below.")}</div>
 			</div>`).appendTo($l);
-
 			if (!this.template_picker) return;
 
 			const $hd = $(`<div class="trp-hd"><span class="t"></span><span class="c"></span>
