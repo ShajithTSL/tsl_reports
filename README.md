@@ -153,6 +153,8 @@ Templates (**Technical Report Template** list) use the same visual editor.
 | Page break | forces a new page | – |
 | Table from Evaluation Report | rows read straight from a child table – e.g. the linked **Evaluation Report › Items** – every time the report is printed. Pick the columns (any field of the row), add **Custom text** columns (typed per row) and **Choices** columns (tick boxes, e.g. *Pass, Fail, N/A* – one picked per row). Optional filter *Only rows where Status = Faulty*. **+ Add row** adds your own rows (every column typed, printed after the source rows); **✕** on a source row leaves it out of the PDF (↺ brings it back). | – |
 
+**Page breaks:** a short section (heading with its text, tables and photos – up to about 11 cm) is kept on one page. A longer section only keeps its heading with the first text / table / photo row and then flows on, so pages are not left half empty. Tick **page break** on a heading to let that section split anywhere.
+
 Rename a table's columns via the *Column headers* box on the first row (e.g. `Component, Inspection Type`).
 
 **Show Sl. No column** (on the first row of every table, and on *Table from Evaluation Report*) adds a numbered *Sl. No* column. The "Rows from" list shows the report's own tables and the tables of every document the report links to (the Evaluation Report's items are offered first). Saving a report as a template keeps the columns and the rows added by hand, but not the ticks/notes typed per row or the hidden rows.

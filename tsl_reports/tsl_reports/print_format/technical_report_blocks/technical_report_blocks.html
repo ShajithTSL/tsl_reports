@@ -22,7 +22,7 @@
     "footer_line_1": "UAE-Dubai- Al Qusais Industrial Area 4 - Damascus Street- Warehouse S03 – E-MAIL: INFO-UAE@TSL-ME.COM - TEL: +971 4 287 0082",
     "footer_line_2": "الامارات العربية المتحدة - دبي - القصيص الصناعية 4 – شارع دمشق - مستودع: س 03 – تلفون: ‎+971 4 287 0082‎ – إيميل: INFO-UAE@TSL-ME.COM",
     "show_page_numbers": 1, "primary_color": "#1F4E79", "heading_color": "#1F3864",
-    "footer_email": "", "references_align": "Left",
+    "footer_email": "INFO-UAE@TSL-ME.COM", "references_align": "Left",
     "company_name_size": 12, "company_name_ar_size": 10, "name_image": "", "name_image_height": 14,
     "signoff_position": "Bottom of last page",
 } -%}
@@ -143,7 +143,7 @@
 
 {%- macro heads(b, defaults, sth, sl=false) -%}
   {%- set custom = (b.col_labels or "").split(",") -%}
-  <tr>{% if sl %}<th style="width:6%;{{ sth }}">Sl. No</th>{% endif %}
+  <tr>{% if sl %}<th style="width:7%;white-space:nowrap;{{ sth }}">Sl. No</th>{% endif %}
   {%- for d in defaults -%}
     {%- set c = custom[loop.index0].strip() if (custom|length > loop.index0 and custom[loop.index0].strip()) else d -%}
     <th style="{{ sth }}">{{ c|e }}</th>
@@ -312,7 +312,7 @@
   {#- skip empty image placeholders that came from a template -#}
   {%- if not (b.block_type == "Image" and not b.image) -%}{%- set _ = blocks.append(b) -%}{%- endif -%}
 {%- endfor -%}
-{%- set ns = namespace(h=0, s=0, fig=0, cols=2, size="", cell=0, tcols=3, gcount=0, t_exp=true, t_val=true, info_done=false, keep_open=false, t_lbl=[], c_lbl=[], sl=false, sn=0) -%}
+{%- set ns = namespace(h=0, s=0, fig=0, cols=2, size="", cell=0, tcols=3, gcount=0, t_exp=true, t_val=true, info_done=false, keep_open=false, t_lbl=[], c_lbl=[], sl=false, sn=0, close_at=-1) -%}
 
 {%- for b in blocks -%}
   {%- set prev = blocks[loop.index0 - 1].block_type if not loop.first else None -%}
@@ -320,36 +320,55 @@
   {%- set t = b.block_type -%}
   {%- if t in ["Key-Value", "Table Row", "Options Row", "Checklist Row", "Test Row"] and prev != t %}{% set ns.sl = b.sl_no %}{% set ns.sn = 0 %}{% endif -%}
 
-  {#- Keep a section together on one page (unless "Allow Page Break" is ticked on its heading):
-      a heading / sub heading with its text, tables and photos
-      is wrapped in <div class="keep"> (no page break inside) when it is short enough to fit on a page.
-      Long sections (e.g. 10+ photos) are not wrapped and break normally. -#}
+  {#- Keep sections together without leaving big empty spaces:
+      - a SHORT section (heading + its text, tables and photos, up to KEEP_MM) is kept on one page;
+      - a LONGER section only keeps its heading with the first block (text, table or first photos), the rest
+        flows on, so a page is not left half empty;
+      - "page break" ticked on the heading: no keeping at all. -#}
+  {%- set KEEP_MM = 110 -%}
   {%- if t in ["Heading", "Sub Heading", "Page Break"] and not (t == "Sub Heading" and prev == "Heading") -%}
     {%- if ns.keep_open %}</div>{% set ns.keep_open = false %}{% endif -%}
+    {%- set ns.close_at = -1 -%}
     {%- if t != "Page Break" -%}
-      {%- set est = namespace(mm=(12 if t == "Heading" else 9), stop=false, skip_sub=(t == "Heading"), icols=2, isize="Medium") -%}
-      {%- for x in blocks[loop.index0 + 1:] -%}
+      {%- set bi = loop.index0 -%}
+      {%- set est = namespace(mm=(12 if t == "Heading" else 9), stop=false, skip_sub=(t == "Heading"), icols=2, isize="Medium",
+                              lead_mm=0, lead_end=-1, lead_type="", lead_done=false) -%}
+      {%- for x in blocks[bi + 1:] -%}
         {%- if not est.stop -%}
           {%- set xt = x.block_type -%}
-          {%- if xt == "Sub Heading" and est.skip_sub -%}{%- set est.mm = est.mm + 9 -%}{%- set est.skip_sub = false -%}
+          {%- if xt == "Sub Heading" and est.skip_sub -%}{%- set est.mm = est.mm + 9 -%}{%- set est.lead_mm = est.lead_mm + 9 -%}{%- set est.skip_sub = false -%}
           {%- elif xt in ["Heading", "Sub Heading", "Page Break"] -%}{%- set est.stop = true -%}
           {%- else -%}
             {%- set est.skip_sub = false -%}
+            {%- set bm = namespace(v=7.5) -%}
             {%- if xt == "Text" -%}
-              {%- set est.mm = est.mm + 5 + ((x.content or "")|striptags|length / 100)|round(0, "ceil") * 5 + (x.content or "").count("<li") * 1.5 -%}
+              {%- set bm.v = 5 + ((x.content or "")|striptags|length / 100)|round(0, "ceil") * 5 + (x.content or "").count("<li") * 1.5 -%}
             {%- elif xt == "Image" -%}
               {%- set c = (x.columns or est.icols)|int -%}{%- set c = c if c in [1, 2, 3] else 2 -%}
               {%- set z = x.image_height if x.image_height in ["Small", "Medium", "Large"] else "Medium" -%}
               {%- set hh = {1: {"Small": 55, "Medium": 75, "Large": 100}, 2: {"Small": 38, "Medium": 52, "Large": 70}, 3: {"Small": 30, "Medium": 40, "Large": 52}}[c][z] -%}
-              {%- set est.mm = est.mm + (hh + 10) / c -%}
-            {%- elif xt == "Info Table" -%}{%- set est.mm = est.mm + 7 * (rows|length) + 6 -%}
-            {%- elif xt == "Data Table" -%}{%- set est.mm = est.mm + 10 + 7 * (data_table(doc, x).rows|length) -%}
-            {%- else -%}{%- set est.mm = est.mm + 7.5 -%}
+              {%- set bm.v = (hh + 10) / c -%}
+            {%- elif xt == "Info Table" -%}{%- set bm.v = 7 * (rows|length) + 6 -%}
+            {%- elif xt == "Data Table" -%}{%- set bm.v = 10 + 7 * (data_table(doc, x).rows|length) -%}
+            {%- endif -%}
+            {%- set est.mm = est.mm + bm.v -%}
+            {#- the "first block": one text, or the first run of rows / photos of one table -#}
+            {%- if not est.lead_done -%}
+              {%- if not est.lead_type or (xt == est.lead_type and xt in ["Image", "Key-Value", "Table Row", "Options Row", "Checklist Row", "Test Row"]) -%}
+                {%- set est.lead_type = xt -%}{%- set est.lead_mm = est.lead_mm + bm.v -%}{%- set est.lead_end = bi + 1 + loop.index0 -%}
+              {%- else -%}{%- set est.lead_done = true -%}
+              {%- endif -%}
             {%- endif -%}
           {%- endif -%}
         {%- endif -%}
       {%- endfor -%}
-      {%- if est.mm < 225 and not b.allow_break %}<div class="keep">{% set ns.keep_open = true %}{% endif -%}
+      {%- if not b.allow_break -%}
+        {%- if est.mm <= KEEP_MM -%}
+          <div class="keep">{% set ns.keep_open = true %}
+        {%- elif est.lead_end >= 0 and est.lead_mm + 12 <= KEEP_MM -%}
+          <div class="keep">{% set ns.keep_open = true %}{% set ns.close_at = est.lead_end %}
+        {%- endif -%}
+      {%- endif -%}
     {%- endif -%}
   {%- endif -%}
 
@@ -366,7 +385,7 @@
 
   {%- elif t == "Key-Value" -%}
     {%- if prev != t %}<table class="grid"><thead>{{ heads(b, ["Item", "Details"], S_TH, ns.sl) }}</thead><tbody>{% endif -%}
-    <tr>{% if ns.sl %}{% set ns.sn = ns.sn + 1 %}<td style="text-align:center">{{ ns.sn }}</td>{% endif %}<td style="width:45%">{{ nl2br(b.title) }}</td><td>{{ nl2br(b.value) }}</td></tr>
+    <tr>{% if ns.sl %}{% set ns.sn = ns.sn + 1 %}<td style="text-align:center;white-space:nowrap">{{ ns.sn }}</td>{% endif %}<td style="width:45%">{{ nl2br(b.title) }}</td><td>{{ nl2br(b.value) }}</td></tr>
     {%- if nxt != t %}</tbody></table>{% endif -%}
 
   {%- elif t == "Table Row" -%}
@@ -381,12 +400,12 @@
       {%- set labels = [] -%}
       {%- for x in (lb.src or "Item, Details, Remarks").split(",") %}{% if x.strip() %}{% set _ = labels.append(x.strip()) %}{% endif %}{% endfor -%}
       {%- set ns.tcols = ([[labels|length, 2]|max, 4]|min) if labels else 3 -%}
-      <table class="grid"><thead><tr>{% if ns.sl %}<th style="width:6%;{{ S_TH }}">Sl. No</th>{% endif %}
+      <table class="grid"><thead><tr>{% if ns.sl %}<th style="width:7%;white-space:nowrap;{{ S_TH }}">Sl. No</th>{% endif %}
       {%- for i in range(ns.tcols) %}<th style="{{ S_TH }}">{{ (labels[i] if labels|length > i else "")|e }}</th>{% endfor -%}
       </tr></thead><tbody>
     {%- endif -%}
     {%- set cells = [b.title, b.value, b.expected, b.col4] -%}
-    <tr>{% if ns.sl %}{% set ns.sn = ns.sn + 1 %}<td style="text-align:center">{{ ns.sn }}</td>{% endif %}{% for i in range(ns.tcols) %}<td>{{ nl2br(cells[i]) }}</td>{% endfor %}</tr>
+    <tr>{% if ns.sl %}{% set ns.sn = ns.sn + 1 %}<td style="text-align:center;white-space:nowrap">{{ ns.sn }}</td>{% endif %}{% for i in range(ns.tcols) %}<td>{{ nl2br(cells[i]) }}</td>{% endfor %}</tr>
     {%- if nxt != t %}</tbody></table>{% endif -%}
 
   {%- elif t == "Options Row" -%}
@@ -394,7 +413,7 @@
     {%- if prev != t %}<table class="grid"><thead>{{ heads(b, ["Item", "Status"], S_TH, ns.sl) }}</thead><tbody>{% endif -%}
     {%- set picked = [] -%}
     {%- for x in (b.value or "").replace("\n", ",").split(",") %}{% if x.strip() %}{% set _ = picked.append(x.strip()|lower) %}{% endif %}{% endfor -%}
-    <tr>{% if ns.sl %}{% set ns.sn = ns.sn + 1 %}<td style="text-align:center">{{ ns.sn }}</td>{% endif %}<td style="width:32%; vertical-align:middle"><b>{{ nl2br(b.title) }}</b></td>
+    <tr>{% if ns.sl %}{% set ns.sn = ns.sn + 1 %}<td style="text-align:center;white-space:nowrap">{{ ns.sn }}</td>{% endif %}<td style="width:32%; vertical-align:middle"><b>{{ nl2br(b.title) }}</b></td>
         <td class="opts">
         {%- for o in (b.choices or "").replace("\n", ",").split(",") -%}
           {%- if o.strip() -%}
@@ -416,7 +435,7 @@
       {%- if not ns.c_lbl %}{% set ns.c_lbl = DEF_CHECK %}{% endif -%}
     {%- endif -%}
     {%- if prev != t %}<table class="grid"><thead>{{ heads(b, ["Step", "Status", "Notes / Observations"], S_TH, ns.sl) }}</thead><tbody>{% endif -%}
-    <tr>{% if ns.sl %}{% set ns.sn = ns.sn + 1 %}<td style="text-align:center">{{ ns.sn }}</td>{% endif %}<td style="width:46%">{{ nl2br(b.title) }}</td>
+    <tr>{% if ns.sl %}{% set ns.sn = ns.sn + 1 %}<td style="text-align:center;white-space:nowrap">{{ ns.sn }}</td>{% endif %}<td style="width:46%">{{ nl2br(b.title) }}</td>
         <td style="width:17%">{{ boxes(["Done", "N/A"], b.status, ns.c_lbl) }}</td>
         <td>{{ nl2br(b.value) }}</td></tr>
     {%- if nxt != t %}</tbody></table>{% endif -%}
@@ -445,7 +464,7 @@
       {%- set custom = (b.col_labels or "").split(",") -%}
       {%- set defs = ["Test / Verification", "Expected Result", "Actual Result / Reading", ns.t_lbl|join(" / ")] -%}
       {%- set show = [true, tg.exp, tg.val, true] -%}
-      <table class="grid"><thead><tr>{% if ns.sl %}<th style="width:6%;{{ S_TH }}">Sl. No</th>{% endif %}
+      <table class="grid"><thead><tr>{% if ns.sl %}<th style="width:7%;white-space:nowrap;{{ S_TH }}">Sl. No</th>{% endif %}
       {%- for d in defs -%}
         {%- if show[loop.index0] -%}
           {%- set c = custom[loop.index0].strip() if (custom|length > loop.index0 and custom[loop.index0].strip()) else d -%}
@@ -454,7 +473,7 @@
       {%- endfor -%}
       </tr></thead><tbody>
     {%- endif -%}
-    <tr class="st-{{ b.status or '' }}">{% if ns.sl %}{% set ns.sn = ns.sn + 1 %}<td style="text-align:center">{{ ns.sn }}</td>{% endif %}<td>{{ nl2br(b.title) }}</td>
+    <tr class="st-{{ b.status or '' }}">{% if ns.sl %}{% set ns.sn = ns.sn + 1 %}<td style="text-align:center;white-space:nowrap">{{ ns.sn }}</td>{% endif %}<td>{{ nl2br(b.title) }}</td>
         {%- if ns.t_exp %}<td style="width:24%">{{ b.expected|e if b.expected else "" }}</td>{% endif -%}
         {%- if ns.t_val %}<td style="width:24%">{{ nl2br(b.value) }}</td>{% endif -%}
         <td style="width:{{ 24 if (ns.t_exp or ns.t_val) else 30 }}%; white-space:nowrap">{{ boxes(["Pass", "Fail", "N/A"], b.status, ns.t_lbl) }}</td></tr>
@@ -465,7 +484,7 @@
     {%- set dtb = data_table(doc, b) -%}
     {%- if dtb.heads -%}
     <table class="grid"><thead><tr>
-      {%- if dtb.sl %}<th style="width:6%;{{ S_TH }}">Sl. No</th>{% endif -%}
+      {%- if dtb.sl %}<th style="width:7%;white-space:nowrap;{{ S_TH }}">Sl. No</th>{% endif -%}
       {%- for h in dtb.heads %}<th style="{{ S_TH }}">{{ h|e }}</th>{% endfor -%}
     </tr></thead><tbody>
       {%- for r in dtb.rows %}
@@ -523,6 +542,7 @@
   {%- elif t == "Page Break" -%}
     <div class="page-break"></div>
   {%- endif -%}
+  {%- if ns.keep_open and ns.close_at == loop.index0 %}</div>{% set ns.keep_open = false %}{% set ns.close_at = -1 %}{% endif -%}
 {%- endfor %}
 {%- if ns.keep_open %}</div>{% endif %}
 
